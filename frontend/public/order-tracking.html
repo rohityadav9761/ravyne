@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order Tracking - Rayvne</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <style>
+    .container{max-width:900px;margin:24px auto;padding:0 16px}
+    .card{background:var(--panel);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:18px;margin-bottom:16px}
+    .row{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+    .row:last-child{border-bottom:none}
+    .label{color:var(--text)}
+    .value{font-weight:600;color:var(--text)}
+    .muted{color:var(--muted)}
+    .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .btn{padding:8px 12px;border:none;border-radius:8px;cursor:pointer}
+    .btn-primary{background:#3498db;color:#fff}
+    .btn-danger{background:#e74c3c;color:#fff}
+    .tracking-form{margin-bottom:24px}
+    .form-group{margin-bottom:16px}
+    .form-group label{display:block;margin-bottom:4px;font-weight:600}
+    .form-group input{width:100%;padding:8px;border:1px solid rgba(255,255,255,.1);border-radius:4px;background:var(--panel);color:var(--text)}
+    .status-ordered{color:#f39c12}
+    .status-processing{color:#3498db}
+    .status-shipped{color:#9b59b6}
+    .status-delivered{color:#27ae60}
+    .order-details{margin-top:16px}
+    .order-items{margin-top:16px}
+    .order-items ul{list-style:none;padding:0}
+    .order-items li{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="container header__inner">
+      <a class="brand" href="/"><img src="assets/images/Logo ravyne.jpg" alt="Rayvne logo"><span>Rayvne</span></a>
+      <nav class="nav">
+        <a href="/index.html#catalog">Shop</a>
+        <a href="/index.html#about">About</a>
+        <a href="/index.html#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="header">
+      <h2>Track Your Order</h2>
+      <a href="/index.html" class="btn btn-primary">Home</a>
+    </div>
+
+    <section class="card tracking-form" id="searchFormSection" style="display:none;">
+      <h3>Search Orders</h3>
+      <form id="searchForm">
+        <div class="form-group">
+          <label for="date">Order Date (YYYY-MM-DD)</label>
+          <input type="date" id="date" name="date" />
+        </div>
+        <div class="form-group">
+          <label for="productName">Product Name</label>
+          <input type="text" id="productName" name="productName" placeholder="Enter product name" />
+        </div>
+        <div class="form-group">
+          <label for="phone">Phone Number</label>
+          <input type="text" id="phone" name="phone" placeholder="Enter phone number" required />
+        </div>
+        <button type="submit" class="btn btn-primary">Search</button>
+      </form>
+    </section>
+
+    <section class="card" id="loginPrompt">
+      <h3>Login Required</h3>
+      <p>You must be logged in to track your orders.</p>
+      <p>Please <a href="/register.html">login</a> or <a href="/register.html">register</a> to view your order history.</p>
+      <a href="/register.html" class="btn btn-primary">Login/Register</a>
+    </section>
+
+    <section id="ordersSection" class="card" style="display:none;">
+      <h3>Your Orders</h3>
+      <div id="ordersContainer"></div>
+    </section>
+  </main>
+
+  <script>
+    function getStatusClass(status) {
+      switch(status?.toLowerCase()) {
+        case 'ordered': return 'status-ordered';
+        case 'processing': return 'status-processing';
+        case 'shipped': return 'status-shipped';
+        case 'delivered': return 'status-delivered';
+        default: return '';
+      }
+    }
+
+    function getUser() {
+      try {
+        return JSON.parse(localStorage.getItem('rayvne-user') || 'null');
+      } catch {
+        return null;
+      }
+    }
+
+    async function loadUserOrders() {
+      const user = getUser();
+      if (!user || !user.id) {
+        // Show login prompt
+        document.getElementById('loginPrompt').style.display = 'block';
+        document.getElementById('ordersSection').style.display = 'none';
+        document.getElementById('searchFormSection').style.display = 'none';
+        return;
+      }
+
+      // Hide login prompt and show orders section and search form
+      document.getElementById('loginPrompt').style.display = 'none';
+      const ordersSection = document.getElementById('ordersSection');
+      const ordersContainer = document.getElementById('ordersContainer');
+      const searchFormSection = document.getElementById('searchFormSection');
+
+      ordersContainer.innerHTML = '<p class="muted">Loading your orders...</p>';
+      ordersSection.style.display = 'block';
+      searchFormSection.style.display = 'block';
+
+      try {
+        const res = await fetch(`/api/orders/user/${user.id}`);
+        if (res.ok) {
+          const orders = await res.json();
+          if (orders.length === 0) {
+            ordersContainer.innerHTML = '<p class="muted">You haven\'t placed any orders yet.</p>';
+          } else {
+            ordersContainer.innerHTML = orders.map(order => `
+              <div class="order-details">
+                <div class="row">
+                  <div class="label">Order ID:</div>
+                  <div class="value">${order.id}</div>
+                </div>
+                <div class="row">
+                  <div class="label">Status:</div>
+                  <div class="value ${getStatusClass(order.status)}">${order.status}</div>
+                </div>
+                <div class="row">
+                  <div class="label">Order Date:</div>
+                  <div class="value">${new Date(order.createdAt).toLocaleString()}</div>
+                </div>
+                <div class="row">
+                  <div class="label">Customer:</div>
+                  <div class="value">${order.name}</div>
+                </div>
+                <div class="row">
+                  <div class="label">Shipping Address:</div>
+                  <div class="value">${order.address}, ${order.city}, ${order.state} - ${order.postalCode}</div>
+                </div>
+                <div class="order-items">
+                  <h4>Items:</h4>
+                  <ul>
+                    ${order.items.map(item => `
+                      <li>
+                        <strong>Product Name:</strong> ${item.name} <br/>
+                        <strong>Size:</strong> ${item.size || 'N/A'} <br/>
+                        <strong>Color:</strong> ${item.color || 'N/A'} <br/>
+                        <strong>Quantity:</strong> ${item.qty} <br/>
+                        <strong>Price:</strong> ₹${item.price}
+                      </li>
+                    `).join('')}
+                  </ul>
+                </div>
+                <div class="order-actions" style="margin-top:16px;">
+                  <button class="btn btn-primary" onclick="downloadInvoice('${order.id}')">Download Invoice</button>
+                </div>
+              </div>
+              <hr/>
+            `).join('');
+          }
+        } else {
+          ordersContainer.innerHTML = '<p class="muted">Failed to load orders. Please try again.</p>';
+        }
+      } catch (e) {
+        ordersContainer.innerHTML = '<p class="muted">Error loading orders. Please try again.</p>';
+      }
+    }
+
+    async function searchOrders(event) {
+      event.preventDefault();
+
+      const formData = new FormData(event.target);
+      const phone = formData.get('phone');
+      const date = formData.get('date');
+      const productName = formData.get('productName');
+
+      if (!phone) {
+        alert('Phone number is required');
+        return;
+      }
+
+      const ordersContainer = document.getElementById('ordersContainer');
+      ordersContainer.innerHTML = '<p class="muted">Searching orders...</p>';
+
+      try {
+        const params = new URLSearchParams({ phone });
+        if (date) params.append('date', date);
+        if (productName) params.append('productName', productName);
+
+        const res = await fetch(`/api/orders/search?${params}`);
+        if (res.ok) {
+          const orders = await res.json();
+          if (orders.length === 0) {
+            ordersContainer.innerHTML = '<p class="muted">No orders found matching your search criteria.</p>';
+          } else {
+            ordersContainer.innerHTML = orders.map(order => `
+              <div class="order-details">
+                <div class="row">
+                  <div class="label">Order ID:</div>
+                  <div class="value">${order.id}</div>
+                </div>
+                <div class="row">
+                  <div class="label">Status:</div>
+                  <div class="value ${getStatusClass(order.status)}">${order.status}</div>
+                </div>
+                <div class="row">
+                  <div class="label">Order Date:</div>
+                  <div class="value">${new Date(order.createdAt).toLocaleString()}</div>
+                </div>
+                <div class="row">
+                  <div class="label">Delivery Date:</div>
+                  <div class="value">${order.deliveryDate ? new Date(order.deliveryDate).toLocaleString() : 'Not available'}</div>
+                </div>
+                <div class="row">
+                  <div class="label">Customer:</div>
+                  <div class="value">${order.name}</div>
+                </div>
+                <div class="row">
+                  <div class="label">Shipping Address:</div>
+                  <div class="value">${order.address}, ${order.city}, ${order.state} - ${order.postalCode}</div>
+                </div>
+                <div class="order-items">
+                  <h4>Items:</h4>
+                  <ul>
+                    ${order.items.map(item => `
+                      <li>
+                        <strong>${item.name}</strong> - Qty: ${item.qty} - Price: ₹${item.price}
+                        ${item.size ? `- Size: ${item.size}` : ''}
+                        ${item.color ? `- Color: ${item.color}` : ''}
+                      </li>
+                    `).join('')}
+                  </ul>
+                </div>
+                <div class="order-actions" style="margin-top:16px;">
+                  <button class="btn btn-primary" onclick="downloadInvoice('${order.id}')">Download Invoice</button>
+                </div>
+              </div>
+              <hr/>
+            `).join('');
+          }
+        } else {
+          const error = await res.json();
+          ordersContainer.innerHTML = `<p class="muted">Error: ${error.error || 'Failed to search orders'}</p>`;
+        }
+      } catch (e) {
+        ordersContainer.innerHTML = '<p class="muted">Error searching orders. Please try again.</p>';
+      }
+    }
+
+    // Load user orders on page load
+    document.addEventListener('DOMContentLoaded', () => {
+      loadUserOrders();
+      document.getElementById('searchForm').addEventListener('submit', searchOrders);
+    });
+
+    // Function to download invoice PDF
+    async function downloadInvoice(orderId) {
+      try {
+        const res = await fetch(`/api/orders/${orderId}/invoice`);
+        if (!res.ok) {
+          alert('Failed to download invoice');
+          return;
+        }
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `invoice_${orderId}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      } catch (e) {
+        alert('Error downloading invoice');
+      }
+    }
+  </script>
+</body>
+</html>

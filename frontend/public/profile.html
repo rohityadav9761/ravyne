@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Profile - Rayvne</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <style>
+    .container{max-width:900px;margin:24px auto;padding:0 16px}
+    .card{background:var(--panel);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:18px}
+    .row{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+    .row:last-child{border-bottom:none}
+    .label{color:var(--text)}
+    .value{font-weight:600;color:var(--text)}
+    .muted{color:var(--muted)}
+    .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .btn{padding:8px 12px;border:none;border-radius:8px;cursor:pointer}
+    .btn-primary{background:#3498db;color:#fff}
+    .btn-danger{background:#e74c3c;color:#fff}
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="container header__inner">
+      <a class="brand" href="/"><img src="assets/images/Logo ravyne.jpg" alt="Rayvne logo"><span>Rayvne</span></a>
+      <nav class="nav">
+        <a href="/index.html#catalog">Shop</a>
+        <a href="/index.html#about">About</a>
+        <a href="/index.html#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="header">
+      <h2>My Profile</h2>
+      <div>
+        <button id="logoutBtn" class="btn btn-danger">Logout</button>
+        <a href="/index.html" class="btn btn-primary">Home</a>
+      </div>
+    </div>
+
+    <section id="profileCard" class="card">
+      <p class="muted">Loading...</p>
+    </section>
+
+    <section id="orderHistory" class="card" style="margin-top: 24px;">
+      <h3>Order History</h3>
+      <div id="ordersContainer">
+        <p class="muted">Loading orders...</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function getUser(){ try { return JSON.parse(localStorage.getItem('rayvne-user') || 'null'); } catch { return null; } }
+
+    const card = document.getElementById('profileCard');
+    const user = getUser();
+
+    (async function init(){
+      if (!user) {
+        card.innerHTML = '<p class="muted">You are not logged in. Redirecting to Register...</p>';
+        setTimeout(()=> window.location.href = '/register.html', 1200);
+        return;
+      }
+      // Attempt to fetch user list to enrich details if needed
+      let full = user;
+      try {
+        const res = await fetch('/api/users');
+        if (res.ok) {
+          const list = await res.json();
+          const match = list.find(u => (user.email && u.email && u.email.toLowerCase() === user.email.toLowerCase()) || (user.phone && u.phone === user.phone));
+          if (match) full = match;
+        }
+      } catch {}
+
+      const name = full.name || user.name || '';
+      const email = full.email || user.email || '';
+      const phone = full.phone || user.phone || '';
+      const id = full.id || user.id || '';
+      const createdAt = full.createdAt || '';
+
+      card.innerHTML = `
+        <div class="row"><div class="label">User ID</div><div class="value">${id}</div></div>
+        <div class="row"><div class="label">Name</div><div class="value">${name}</div></div>
+        <div class="row"><div class="label">Email</div><div class="value">${email || '-'} </div></div>
+        <div class="row"><div class="label">Phone</div><div class="value">${phone || '-'} </div></div>
+        <div class="row"><div class="label">Member Since</div><div class="value">${createdAt ? new Date(createdAt).toLocaleString() : '-'}</div></div>
+      `;
+
+      // Fetch and render order history
+      const ordersContainer = document.getElementById('ordersContainer');
+      if (ordersContainer) {
+        ordersContainer.innerHTML = '<p class="muted">Loading orders...</p>';
+        try {
+          // Use user ID for more reliable fetching
+          const res = await fetch(`/api/orders/user/${id}`);
+          if (res.ok) {
+            const orders = await res.json();
+            if (orders.length === 0) {
+              ordersContainer.innerHTML = '<p class="muted">No orders found.</p>';
+            } else {
+              ordersContainer.innerHTML = orders.map(order => {
+                const itemsHtml = order.items.map(item => `
+                  <li>
+                    <strong>${item.name}</strong> - Qty: ${item.qty} - Price: ₹${item.price} - Size: ${item.size || '-'} - Color: ${item.color || '-'}
+                  </li>
+                `).join('');
+                return `
+                  <div class="order">
+                    <h4>Order ID: ${order.id} - Status: ${order.status}</h4>
+                    <p>Placed on: ${new Date(order.createdAt).toLocaleString()}</p>
+                    <p>Shipping Address: ${order.address}, ${order.city}, ${order.state} - ${order.postalCode}</p>
+                    <ul>${itemsHtml}</ul>
+                    <hr/>
+                  </div>
+                `;
+              }).join('');
+            }
+          } else {
+            ordersContainer.innerHTML = '<p class="muted">Failed to load orders.</p>';
+          }
+        } catch (e) {
+          ordersContainer.innerHTML = '<p class="muted">Error loading orders.</p>';
+        }
+      }
+    })();
+
+    document.getElementById('logoutBtn').addEventListener('click', ()=>{
+      try {
+        // Keep user cart saved under user key then clear session
+        if (user && user.id) {
+          const guest = JSON.parse(localStorage.getItem('cart_guest')||'[]');
+          if (guest?.length) localStorage.setItem('cart_'+user.id, JSON.stringify(guest));
+        }
+        localStorage.removeItem('cart_guest');
+        localStorage.removeItem('rayvne-user');
+        localStorage.removeItem('rayvne-next');
+      } catch{}
+      window.location.href = '/index.html';
+    });
+  </script>
+</body>
+</html>

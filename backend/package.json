@@ -1,0 +1,12 @@
+{
+  "name": "rayne-website",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "razorpay": "^2.9.2",
+    "pdfkit": "^0.14.0"
+  }
+}

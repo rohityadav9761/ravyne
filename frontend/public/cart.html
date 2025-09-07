@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Cart - Rayvne</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body>
+  <header class="header">
+    <h2 class="section-title">🛒 Rayvne - Your Cart</h2>
+    <a href="index.html" class="btn btn--primary" style="text-decoration:none;">← Continue Shopping</a>
+  </header>
+
+  <main class="container">
+    <section class="cart">
+      <h1 class="section-title">Your Cart</h1>
+      <table id="cartTable" aria-live="polite">
+        <thead>
+          <tr>
+            <th>Image</th>
+            <th>Product</th>
+            <th>Price</th>
+            <th>Quantity</th>
+            <th>Subtotal</th>
+            <th>Remove</th>
+          </tr>
+        </thead>
+        <tbody id="cartItems"></tbody>
+      </table>
+
+      
+
+      <button class="checkout-btn" id="checkoutBtn" disabled>Proceed to Checkout</button>
+    </section>
+  </main>
+
+  <script>
+    // ---------- Utility ----------
+    const formatINR = (n) => {
+      if (isNaN(n)) n = 0;
+      // show 2 decimals
+      return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(n));
+    };
+
+    // ---------- Load user and cart key ----------
+    const user = (() => {
+      try { return JSON.parse(localStorage.getItem("rayvne-user")); } catch { return null; }
+    })();
+
+    if (!user || !user.id) {
+      // If you prefer redirect to register/login:
+      alert("⚠️ Please register or login first.");
+      window.location.href = "register.html";
+      throw new Error("User not logged in");
+    }
+
+    const CART_KEY = `cart_${user.id}`; // keep consistent with other pages
+    // cart raw stored shape might be [{productId, quantity}] or older shapes -
+    // we'll normalize below.
+    let cart = []; // normalized: { productId, name, price, image, quantity }
+
+    // ---------- Fetch product catalog once ----------
+    async function fetchProductsMap() {
+      try {
+        const res = await fetch('/api/products');
+        if (!res.ok) throw new Error('Failed to fetch products');
+        const list = await res.json();
+        const map = new Map();
+        list.forEach(p => map.set(String(p.id), p));
+        return map;
+      } catch (err) {
+        console.error('Could not fetch products:', err);
+        return new Map();
+      }
+    }
+
+    // ---------- Load cart from storage and normalize ----------
+    async function loadCart() {
+      const raw = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+      const prodMap = await fetchProductsMap();
+
+      // normalize each entry
+      cart = raw.map(entry => {
+        // support variations: { productId, id, product, qty, quantity, price }
+        const productId = String(entry.productId ?? entry.id ?? entry.productId ?? '');
+        const quantity = Number(entry.quantity ?? entry.qty ?? entry.q ?? 0) || 1;
+
+        const product = prodMap.get(productId);
+
+        return {
+          productId,
+          name: product?.name ?? entry.name ?? 'Unnamed product',
+          price: Number(product?.price ?? entry.price ?? 0) || 0,
+          image: product?.image ?? entry.image ?? 'assets/images/default.png',
+          quantity
+        };
+      }).filter(it => it.productId); // remove invalid entries
+
+      // If cart empty show placeholder
+      renderCart();
+    }
+
+    // ---------- Save minimal cart to storage ----------
+    function saveCartToStorage() {
+      try {
+        const minimal = cart.map(it => ({ productId: it.productId, quantity: it.quantity }));
+        localStorage.setItem(CART_KEY, JSON.stringify(minimal));
+      } catch (err) {
+        console.error('Saving cart failed', err);
+      }
+    }
+
+    // ---------- Render ----------
+    const cartItemsEl = document.getElementById('cartItems');
+      function renderCart() {
+        cartItemsEl.innerHTML = '';
+        if (!cart.length) {
+          cartItemsEl.innerHTML = `<tr><td class="empty" colspan="6">🛍️ Your cart is empty.</td></tr>`;
+          saveCartToStorage();
+          return;
+        }
+
+        let total = 0;
+        for (const item of cart) {
+          const subtotal = Number(item.price || 0) * Number(item.quantity || 1);
+          total += subtotal;
+
+          const row = document.createElement('tr');
+          row.dataset.productId = item.productId;
+
+          // Use data-productid attributes for reliable updates
+          row.innerHTML = `
+            <td><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" width="60" height="60" /></td>
+            <td style="max-width:220px; text-align:left; padding-left:12px;">${escapeHtml(item.name)}</td>
+            <td class="price-cell">${escapeHtml(formatINR(item.price))}</td>
+            <td>
+              <input type="number" class="qty-input" min="1" value="${Number(item.quantity)}"
+                     data-productid="${escapeHtml(item.productId)}" />
+            </td>
+            <td class="subtotal-cell" data-productid="${escapeHtml(item.productId)}">${escapeHtml(formatINR(subtotal))}</td>
+            <td>
+              <button class="remove-btn" data-productid="${escapeHtml(item.productId)}">Remove</button>
+            </td>
+          `;
+          cartItemsEl.appendChild(row);
+        }
+
+        saveCartToStorage();
+      }
+
+    // small helper to avoid XSS when injecting strings
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'",'&#39;');
+    }
+
+    // ---------- Event delegation: quantity change & remove ----------
+    cartItemsEl.addEventListener('input', (ev) => {
+      const input = ev.target.closest('.qty-input');
+      if (!input) return;
+      const productId = input.dataset.productid;
+      const qty = Math.max(1, parseInt(input.value) || 1);
+      updateQty(productId, qty);
+    });
+
+    cartItemsEl.addEventListener('change', (ev) => {
+      // ensure change also updates properly for some browsers
+      const input = ev.target.closest('.qty-input');
+      if (!input) return;
+      const productId = input.dataset.productid;
+      const qty = Math.max(1, parseInt(input.value) || 1);
+      updateQty(productId, qty);
+    });
+
+    cartItemsEl.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('.remove-btn');
+      if (!btn) return;
+      const productId = btn.dataset.productid;
+      removeItem(productId);
+    });
+
+    // ---------- Update qty by productId ----------
+    function updateQty(productId, qty) {
+      const idx = cart.findIndex(it => String(it.productId) === String(productId));
+      if (idx === -1) return;
+      cart[idx].quantity = Number(qty);
+      // update subtotal cell
+      const subtotal = Number(cart[idx].price || 0) * Number(cart[idx].quantity || 0);
+      const subtotalCell = cartItemsEl.querySelector(`.subtotal-cell[data-productid="${CSS.escape(productId)}"]`);
+      if (subtotalCell) subtotalCell.textContent = formatINR(subtotal);
+
+      saveCartToStorage();
+    }
+
+    // ---------- Remove ----------
+    function removeItem(productId) {
+      cart = cart.filter(it => String(it.productId) !== String(productId));
+      renderCart();
+    }
+
+    // ---------- Checkout (simple demo) ----------
+    document.getElementById('checkoutBtn').addEventListener('click', async () => {
+      if (!cart.length) { alert('Your cart is empty'); return; }
+
+      // create a minimal order payload (adjust to your server API if needed)
+      const items = cart.map(it => ({
+        productId: it.productId,
+        name: it.name,
+        qty: Number(it.quantity || 1),
+        price: Number(it.price || 0)
+      }));
+
+      // Example: send order to server
+      try {
+        const orderPayload = {
+          name: user.name || 'Guest',
+          phone: user.phone || '',
+          address: user.address || 'N/A',
+          city: user.city || '',
+          state: user.state || '',
+          postalCode: user.postalCode || '',
+          paid: false,
+          items
+        };
+
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(orderPayload)
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(()=>({error:'Server error'}));
+          throw new Error(err.error || 'Order failed');
+        }
+
+        alert('✅ Order placed successfully!');
+        cart = [];
+        saveCartToStorage();
+        renderCart();
+      } catch (err) {
+        console.error(err);
+        alert('❌ Failed to place order: ' + (err.message || 'Server error'));
+      }
+    });
+
+    // ---------- Initialize ----------
+    (async () => {
+      await loadCart();
+    })();
+  </script>
+</body>
+</html>

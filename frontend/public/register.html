@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register / Login - Rayvne</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <style>
+    .auth-wrap{ min-height: 100dvh; display:grid; place-items:center; padding: 2rem; }
+    .auth-card{ width:min(520px, 92vw); background:#0f1219; border:1px solid rgba(255,255,255,.08); border-radius:14px; box-shadow: var(--shadow); overflow:hidden; }
+    .auth-head{ padding:1.1rem 1.2rem; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(255,255,255,.06)}
+    .auth-head h1{ font-size:1.25rem; margin:0; color:white }
+    .auth-body{ padding:1.2rem; display:grid; gap:.9rem; color:white }
+    .tabs{ display:flex; gap:.5rem; background:#0b0d12; border:1px solid rgba(255,255,255,.08); padding:.35rem; border-radius:999px; }
+    .tab{ flex:1; text-align:center; padding:.55rem .8rem; border-radius:999px; cursor:pointer; color:var(--muted); user-select:none; }
+    .tab.active{ background:linear-gradient(135deg, var(--accent), var(--accent-2)); color:#0b0d12; font-weight:700 }
+    .split{ display:grid; gap:.8rem; grid-template-columns:1fr 1fr }
+    .muted{ color:var(--muted); font-size:.95rem }
+    .submit-btn{ background:linear-gradient(135deg, var(--accent), var(--accent-2)); color:#0b0d12; border:none; padding:.8rem 1rem; border-radius:10px; font-weight:700; cursor:pointer }
+    .err{ color: #ff6b81; min-height: 1.2rem }
+    .ok{ color: #4cd137; min-height: 1.2rem }
+    label{ display:grid; gap:.3rem; font-size:.9rem }
+    input{ padding:.55rem .6rem; border-radius:6px; border:1px solid rgba(255,255,255,.1); background:#1a1d27; color:white }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="container header__inner">
+      <a class="brand" href="/index.html">
+        <img src="assets/images/Logo ravyne.jpg" alt="Rayvne logo"><span>Rayvne</span>
+      </a>
+      <nav class="nav">
+        <a href="/index.html#catalog">Shop</a>
+        <a href="/index.html#about">About</a>
+        <a href="/index.html#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <div class="auth-head">
+        <h1 id="formTitle">Create your account</h1>
+        <a href="/index.html" class="btn">← Back</a>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <div id="tabRegister" class="tab active">Register</div>
+        <div id="tabLogin" class="tab">Login</div>
+      </div>
+
+      <div class="auth-body">
+        <!-- Register Form -->
+        <form id="regForm" class="form">
+          <div class="split">
+            <label>First Name
+              <input name="firstName" required placeholder="e.g. Aman" />
+            </label>
+            <label>Last Name
+              <input name="lastName" required placeholder="e.g. Verma" />
+            </label>
+          </div>
+          <label>Email
+            <input name="email" type="email" required placeholder="you@example.com" />
+          </label>
+          <label>Phone
+            <input name="phone" type="tel" placeholder="10-digit number" pattern="[0-9]{10}" />
+          </label>
+          <div class="split">
+            <label>Password
+              <input name="password" type="password" minlength="6" required placeholder="Min 6 characters" />
+            </label>
+            <label>Confirm Password
+              <input name="confirm" type="password" minlength="6" required placeholder="Re-enter password" />
+            </label>
+          </div>
+          <button class="submit-btn" type="submit">Create Account</button>
+          <div id="regOk" class="ok"></div>
+          <div id="regErr" class="err"></div>
+        </form>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="form" style="display:none;">
+          <label>Email
+            <input name="loginEmail" type="email" required placeholder="you@example.com" />
+          </label>
+          <label>Password
+            <input name="loginPassword" type="password" required placeholder="Your password" />
+          </label>
+          <button class="submit-btn" type="submit">Login</button>
+          <div id="loginOk" class="ok"></div>
+          <div id="loginErr" class="err"></div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Tab Switching
+    const tabRegister = document.getElementById("tabRegister");
+    const tabLogin = document.getElementById("tabLogin");
+    const regForm = document.getElementById("regForm");
+    const loginForm = document.getElementById("loginForm");
+    const formTitle = document.getElementById("formTitle");
+
+    tabRegister.onclick = () => {
+      tabRegister.classList.add("active");
+      tabLogin.classList.remove("active");
+      regForm.style.display = "block";
+      loginForm.style.display = "none";
+      formTitle.textContent = "Create your account";
+    };
+
+    tabLogin.onclick = () => {
+      tabLogin.classList.add("active");
+      tabRegister.classList.remove("active");
+      loginForm.style.display = "block";
+      regForm.style.display = "none";
+      formTitle.textContent = "Login to your account";
+    };
+
+    // ------------------ Register ------------------
+    regForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      document.getElementById("regOk").textContent = "";
+      document.getElementById("regErr").textContent = "";
+
+      const data = Object.fromEntries(new FormData(regForm).entries());
+      if (data.password !== data.confirm) {
+        document.getElementById("regErr").textContent = "❌ Passwords do not match";
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: data.firstName + " " + data.lastName,
+            email: data.email,
+            phone: data.phone,
+            password: data.password
+          })
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || "Registration failed");
+
+        // ✅ Save user in localStorage
+        localStorage.setItem("rayvne-user", JSON.stringify(result));
+
+        // ✅ Merge guest cart into this user's cart
+        try {
+          const guest = JSON.parse(localStorage.getItem('cart_guest') || '[]');
+          const userKey = `cart_${result.id}`;
+          const current = JSON.parse(localStorage.getItem(userKey) || '[]');
+          const map = new Map();
+          [...current, ...guest].forEach(it => {
+            const key = String(it.productId);
+            map.set(key, (map.get(key) || 0) + Number(it.quantity || 1));
+          });
+          const merged = Array.from(map.entries()).map(([productId, quantity]) => ({ productId, quantity }));
+          localStorage.setItem(userKey, JSON.stringify(merged));
+          localStorage.removeItem('cart_guest');
+        } catch {}
+
+        // If there was a pending action (e.g., add-to-cart), handle it after login
+        const next = localStorage.getItem('rayvne-next');
+        if (next) {
+          localStorage.removeItem('rayvne-next');
+        }
+        document.getElementById("regOk").textContent = "✅ Account created! Redirecting...";
+        setTimeout(() => (window.location.href = "/index.html"), 1200);
+      } catch (err) {
+        document.getElementById("regErr").textContent = err.message;
+      }
+    });
+
+    // ------------------ Login ------------------
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      document.getElementById("loginOk").textContent = "";
+      document.getElementById("loginErr").textContent = "";
+
+      const data = Object.fromEntries(new FormData(loginForm).entries());
+
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: data.loginEmail,
+            password: data.loginPassword
+          })
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || "Login failed");
+
+        // ✅ Save logged-in user in localStorage
+        localStorage.setItem("rayvne-user", JSON.stringify(result.user));
+
+        // ✅ Merge guest cart into user cart
+        try {
+          const guest = JSON.parse(localStorage.getItem('cart_guest') || '[]');
+          const userKey = `cart_${result.user.id}`;
+          const current = JSON.parse(localStorage.getItem(userKey) || '[]');
+          const map = new Map();
+          [...current, ...guest].forEach(it => {
+            const key = String(it.productId);
+            map.set(key, (map.get(key) || 0) + Number(it.quantity || 1));
+          });
+          const merged = Array.from(map.entries()).map(([productId, quantity]) => ({ productId, quantity }));
+          localStorage.setItem(userKey, JSON.stringify(merged));
+          localStorage.removeItem('cart_guest');
+        } catch {}
+
+        document.getElementById("loginOk").textContent = "✅ Login successful! Redirecting...";
+        setTimeout(() => (window.location.href = "/index.html"), 1000);
+      } catch (err) {
+        document.getElementById("loginErr").textContent = err.message;
+      }
+    });
+  </script>
+</body>
+</html>

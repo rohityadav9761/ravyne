@@ -1,0 +1,16 @@
+[
+  {
+    "id": "1",
+    "name": "Sample Product 1",
+    "price": 100,
+    "image": "sample1.jpg",
+    "tagline": "Sample tagline 1"
+  },
+  {
+    "id": "2",
+    "name": "Sample Product 2",
+    "price": 200,
+    "image": "sample2.jpg",
+    "tagline": "Sample tagline 2"
+  }
+]

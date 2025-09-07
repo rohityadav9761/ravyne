@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Events - Rayvne</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body>
+  <header class="header">
+    <h2 class="section-title">🎉 Rayvne Events</h2>
+    <nav>
+      <a href="index.html" class="btn btn--primary">← Back to Shop</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="events">
+      <h1 class="section-title">Upcoming Events</h1>
+      <div id="eventsContainer" class="events-grid">
+        <!-- Events will be loaded here -->
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ---------- Fetch and display events ----------
+    async function fetchEvents() {
+      try {
+        const res = await fetch('/api/events');
+        if (!res.ok) throw new Error('Failed to fetch events');
+        const events = await res.json();
+        renderEvents(events);
+      } catch (err) {
+        console.error('Could not fetch events:', err);
+        document.getElementById('eventsContainer').innerHTML = '<p>Unable to load events at this time.</p>';
+      }
+    }
+
+    function renderEvents(events) {
+      const container = document.getElementById('eventsContainer');
+
+      if (!events.length) {
+        container.innerHTML = '<p>No upcoming events.</p>';
+        return;
+      }
+
+      const html = events.map(event => `
+        <article class="event-card">
+          <div class="event-header">
+            <h3 class="event-title">${escapeHtml(event.name)}</h3>
+            <time class="event-date">${formatDate(event.date)}</time>
+          </div>
+          <div class="event-body">
+            <p class="event-description">${escapeHtml(event.description)}</p>
+            <p class="event-location">📍 ${escapeHtml(event.location)}</p>
+          </div>
+        </article>
+      `).join('');
+
+      container.innerHTML = html;
+    }
+
+    function formatDate(dateString) {
+      if (!dateString) return 'Date TBA';
+      try {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        });
+      } catch {
+        return dateString;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','<')
+        .replaceAll('>','>')
+        .replaceAll('"','"')
+        .replaceAll("'",'&#39;');
+    }
+
+    // ---------- Initialize ----------
+    (async () => {
+      await fetchEvents();
+    })();
+  </script>
+</body>
+</html>

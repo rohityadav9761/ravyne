@@ -1,0 +1,16 @@
+[
+  {
+    "id": "1",
+    "name": "Sample Event 1",
+    "date": "2023-12-01",
+    "description": "Description for Sample Event 1",
+    "location": "Location 1"
+  },
+  {
+    "id": "2",
+    "name": "Sample Event 2",
+    "date": "2023-12-15",
+    "description": "Description for Sample Event 2",
+    "location": "Location 2"
+  }
+]

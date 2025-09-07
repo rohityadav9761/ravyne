@@ -1,0 +1,38 @@
+[
+  {
+    "id": "1",
+    "createdAt": "2023-01-01T00:00:00Z",
+    "name": "John Doe",
+    "email": "john@example.com",
+    "phone": "1234567890",
+    "password": "password123",
+    "cart": []
+  },
+  {
+    "id": "2",
+    "createdAt": "2025-09-07T20:20:21.501Z",
+    "name": "Test User",
+    "email": "testuser@example.com",
+    "phone": "9876543210",
+    "password": "testpass",
+    "cart": [
+      {
+        "productId": "1",
+        "name": "Sample Product 1",
+        "image": "sample1.jpg",
+        "price": 100,
+        "quantity": 2,
+        "subtotal": 200
+      }
+    ]
+  },
+  {
+    "id": "3",
+    "createdAt": "2025-09-07T20:35:34.496Z",
+    "name": "Rohit yadav",
+    "email": "ry8416200@gmail.com",
+    "phone": "8193029433",
+    "password": "rohit1",
+    "cart": []
+  }
+]
